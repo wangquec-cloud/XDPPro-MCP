@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, asdict
 import hashlib
+import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 import zipfile
@@ -244,8 +245,9 @@ def read_gvls(path: str | Path) -> list[dict]:
         for g in root.findall("./GlobalVarTableList/GVT"):
             gvars = [
                 {
-                    "name": _text(v, "VarName"),
-                    "addr": _text(v, "VarAnonMapAddr"),
+                    "name": _text(v, "./BaseInfo/VarName") or _text(v, "VarName"),
+                    "type": _text(v, "./BaseInfo/VarType") or _text(v, "VarType"),
+                    "addr": _text(v, "./BaseInfo/VarAnonMapAddr") or _text(v, "VarAnonMapAddr"),
                 }
                 for v in g.findall("./GlobalVars/*")
             ]
@@ -375,6 +377,70 @@ def update_st_pou(
     return dst
 
 
+def _register_fb_instance_in_gvl(gvl_xml: str, instance_name: str, pou_name: str) -> str:
+    """Insert an FB instance declaration into the default GVT (GTV_DEFAULT) if not present."""
+    root = ET.fromstring(gvl_xml)
+    target_gvt = None
+    for g in root.findall("./GlobalVarTableList/GVT"):
+        if _text(g, "GVTClassify") == "GTV_DEFAULT":
+            target_gvt = g
+            break
+    if target_gvt is None:
+        gvts = root.findall("./GlobalVarTableList/GVT")
+        if not gvts:
+            raise XdpFormatError("No GlobalVarTable found in plc1/globalvartablelist.xmd")
+        target_gvt = gvts[-1]
+
+    gvars = target_gvt.find("GlobalVars")
+    if gvars is None:
+        gvars = ET.SubElement(target_gvt, "GlobalVars")
+    existing_vars = {
+        _text(v, "./BaseInfo/VarName") for v in gvars.findall("VarDataInfo")
+    }
+    if instance_name in existing_vars:
+        return gvl_xml
+
+    # 1. Update TextOfTextEditor
+    editor = target_gvt.find("TextOfTextEditor")
+    if editor is None:
+        editor = ET.SubElement(target_gvt, "TextOfTextEditor")
+    cur_txt = editor.text or "VAR_GLOBAL\r\nEND_VAR\r\n"
+    decl_line = f"    {instance_name} : {pou_name};"
+    if "END_VAR" in cur_txt:
+        idx = cur_txt.rfind("END_VAR")
+        prefix = cur_txt[:idx].rstrip("\r\n")
+        editor.text = f"{prefix}\r\n{decl_line}\r\n{cur_txt[idx:]}"
+    else:
+        editor.text = f"VAR_GLOBAL\r\n{decl_line}\r\nEND_VAR\r\n"
+
+    # 2. Append structured VarDataInfo
+    vdi = ET.SubElement(gvars, "VarDataInfo")
+    bi = ET.SubElement(vdi, "BaseInfo")
+    ET.SubElement(bi, "VarName").text = instance_name
+    ET.SubElement(bi, "VarClassify").text = "VAR_GLOBAL"
+    ET.SubElement(bi, "VarValue").text = json.dumps(
+        {
+            "DataName": instance_name,
+            "DataType": pou_name,
+            "DataIniValue": " ",
+            "Comment": "",
+            "Childs": [],
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    ET.SubElement(bi, "NetworkPublicity").text = "false"
+    ET.SubElement(bi, "VarProperty").text = "0"
+    ET.SubElement(bi, "IsSysVar").text = "false"
+    ET.SubElement(bi, "VarType").text = pou_name
+    ET.SubElement(bi, "VarMap")
+    ET.SubElement(bi, "VarAnonMapAddr").text = "None0"
+    ET.SubElement(bi, "VarComment")
+    ET.SubElement(bi, "IsForbid").text = "false"
+
+    return '<?xml version="1.0" encoding="utf-8"?>\r\n' + ET.tostring(root, encoding="unicode")
+
+
 def create_st_pou(
     src_path: str | Path,
     dst_path: str | Path,
@@ -383,14 +449,18 @@ def create_st_pou(
     body: str,
     pou_type: str = "FunctionBlock",
     folder_name: str | None = None,
+    instantiate_in_ladder: bool = True,
+    instance_name: str | None = None,
+    replace_ladder: bool = False,
 ) -> Path:
-    """Create a brand-new ST POU inside plc1/poulist.xmd and write to a NEW .xdp file."""
+    """Create a brand-new ST POU, optionally instantiating it in GVL and calling it in main ladder."""
     src, dst = Path(src_path).resolve(), Path(dst_path).resolve()
     if src == dst:
         raise ValueError("Refusing to overwrite source .xdp file; choose a new output path.")
     name_clean = pou_name.strip()
     if not name_clean:
         raise ValueError("pou_name must be non-empty.")
+    inst_name = (instance_name or f"{name_clean}_1").strip()
 
     modified = {"plc1/poulist.xmd"}
     with _open_xdp(src) as zin:
@@ -459,12 +529,47 @@ def create_st_pou(
                         modified.add("plc1/gloalfolderlist.xmd")
                     break
 
+        updated_gvl_xml: bytes | None = None
+        new_nodes_str: str | None = None
+        new_lines_str: str | None = None
+        if instantiate_in_ladder:
+            if "plc1/globalvartablelist.xmd" in zin.namelist():
+                gvl_raw = zin.read("plc1/globalvartablelist.xmd").decode("utf-8")
+                updated_gvl_xml = _register_fb_instance_in_gvl(gvl_raw, inst_name, name_clean).encode("utf-8")
+                modified.add("plc1/globalvartablelist.xmd")
+            lad_el = _read_xml(zin, "plc1/ladnodes_instlist.xmd")
+            cur_nodes = [] if replace_ladder else parse_compress_nodes(
+                lad_el.findtext("./LadNodes/CompressLadNodes") or ""
+            )
+            cur_lines = [] if replace_ladder else parse_compress_lines(
+                lad_el.findtext("./LadNodes/CompressLines") or ""
+            )
+            call_row = (max((n.row for n in cur_nodes), default=-1) + 1) if cur_nodes else 0
+            cur_nodes.append(LadderNode(call_row, 0, 0, 2, "LD\tSM0"))
+            cur_nodes.append(LadderNode(call_row, 11, 0, 45, f"{inst_name}\t(\t)"))
+            for c in range(1, 11):
+                cur_lines.append(LadderLine(call_row, c, 10))
+            new_nodes_str = serialize_compress_nodes(cur_nodes)
+            new_lines_str = serialize_compress_lines(cur_lines)
+            modified.update({"plc1/ladmodules.xmd", "plc1/ladnodes_instlist.xmd"})
+
         with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED) as zout:
             for item in zin.infolist():
                 if item.filename == "plc1/poulist.xmd":
                     data = updated_pou_xml
                 elif item.filename == "plc1/gloalfolderlist.xmd" and updated_folder_xml is not None:
                     data = updated_folder_xml
+                elif item.filename == "plc1/globalvartablelist.xmd" and updated_gvl_xml is not None:
+                    data = updated_gvl_xml
+                elif (
+                    item.filename in ("plc1/ladmodules.xmd", "plc1/ladnodes_instlist.xmd")
+                    and new_nodes_str is not None
+                    and new_lines_str is not None
+                ):
+                    text = zin.read(item.filename).decode("utf-8")
+                    text = _replace_xml_tag(text, "CompressLadNodes", new_nodes_str)
+                    text = _replace_xml_tag(text, "CompressLines", new_lines_str)
+                    data = text.encode("utf-8")
                 else:
                     data = zin.read(item.filename)
                 zout.writestr(item, data)

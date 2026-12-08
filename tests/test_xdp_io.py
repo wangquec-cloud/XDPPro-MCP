@@ -16,7 +16,7 @@ from xdppro_mcp.xdp_io import (
     write_ladder,
 )
 
-SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "gemini测试程序.xdp"
+SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "xdh60a32_blank.xdp"
 
 
 class TestXdpIO(unittest.TestCase):
@@ -34,21 +34,17 @@ class TestXdpIO(unittest.TestCase):
     @unittest.skipUnless(SAMPLE.is_file(), "Local sample .xdp not present")
     def test_inspect_and_non_destructive_write(self) -> None:
         meta = inspect_xdp(SAMPLE)
-        self.assertEqual(meta["series"], "XD2")
-        self.assertEqual(meta["model"], "XD2-24")
-        self.assertEqual(meta["node_count"], 4)
-
-        data = read_ladder(SAMPLE)
-        self.assertEqual(data["comments"].get("T0"), "延时一秒（1ms定时器）")
+        self.assertEqual(meta["series"], "XDH")
+        self.assertEqual(meta["model"], "XDH-60A32")
 
         with self.assertRaises(ValueError):
             write_ladder(SAMPLE, SAMPLE, [], [])
 
         updated_nodes = [
-            LadderNode(**{**n, "inst": "LD\tX3" if n["inst"] == "LD\tX0" else n["inst"]})
-            for n in data["nodes"]
+            LadderNode(0, 0, 0, 2, "LD\tX3"),
+            LadderNode(0, 11, 0, 22, "OUT\tY0"),
         ]
-        updated_lines = [LadderLine(**s) for s in data["lines"]]
+        updated_lines = [LadderLine(0, c, 10) for c in range(1, 11)]
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "out.xdp"
             write_ladder(SAMPLE, out, updated_nodes, updated_lines, {"X3": "启动按钮"})

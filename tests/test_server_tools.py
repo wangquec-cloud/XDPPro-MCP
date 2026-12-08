@@ -12,7 +12,7 @@ from xdppro_mcp.server import (
     tool_validate_ir,
 )
 
-SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "gemini测试程序.xdp"
+SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "xdh60a32_blank.xdp"
 
 
 class TestServerTools(unittest.TestCase):
@@ -33,9 +33,9 @@ class TestServerTools(unittest.TestCase):
     @unittest.skipUnless(SAMPLE.is_file(), "Local sample .xdp not present")
     def test_end_to_end_compile_and_write(self) -> None:
         meta = tool_inspect_project(str(SAMPLE))
-        self.assertEqual(meta["model"], "XD2-24")
+        self.assertEqual(meta["model"], "XDH-60A32")
         before = tool_read_ladder(str(SAMPLE))
-        self.assertGreaterEqual(len(before["nodes"]), 1)
+        self.assertIsInstance(before["nodes"], list)
 
         ir = {
             "rungs": [

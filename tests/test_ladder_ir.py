@@ -7,7 +7,7 @@ from xdppro_mcp.ladder_ir import compile_ir_to_grid, render_ir_svg
 from xdppro_mcp.validator import validate_ir
 from xdppro_mcp.xdp_io import read_ladder, write_ladder
 
-SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "gemini测试程序.xdp"
+SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "xdh60a32_blank.xdp"
 
 
 class TestLadderIR(unittest.TestCase):

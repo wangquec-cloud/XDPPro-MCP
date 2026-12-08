@@ -109,11 +109,15 @@ def tool_create_st_pou(
     body: str,
     pou_type: str = "FunctionBlock",
     folder_name: str | None = None,
+    instantiate_in_ladder: bool = True,
+    instance_name: str | None = None,
+    replace_ladder: bool = False,
 ) -> dict[str, Any]:
-    """Lint ST code and create a brand-new ST POU in a NEW .xdp file (ideal for blank projects or LD->ST conversion)."""
+    """Lint ST code, create a brand-new ST POU, and (by default) instantiate it in GVL + call it via LD SM0 in main ladder."""
     report = lint_st(decl + "\n" + body)
     if not report["ok"]:
         return {"written": False, "validation": report}
+    inst = (instance_name or f"{pou_name}_1").strip()
     out = create_st_pou(
         src_xdp_path,
         dst_xdp_path,
@@ -122,8 +126,17 @@ def tool_create_st_pou(
         body,
         pou_type=pou_type,
         folder_name=folder_name,
+        instantiate_in_ladder=instantiate_in_ladder,
+        instance_name=inst,
+        replace_ladder=replace_ladder,
     )
-    return {"written": True, "output_path": str(out), "pou_name": pou_name, "validation": report}
+    return {
+        "written": True,
+        "output_path": str(out),
+        "pou_name": pou_name,
+        "instance_name": inst if instantiate_in_ladder else None,
+        "validation": report,
+    }
 
 
 def build_mcp():

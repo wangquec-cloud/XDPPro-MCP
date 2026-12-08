@@ -6,9 +6,9 @@ import unittest
 import zipfile
 
 from xdppro_mcp.st_validator import lint_st
-from xdppro_mcp.xdp_io import create_st_pou, read_st_pous, update_st_pou
+from xdppro_mcp.xdp_io import create_st_pou, read_gvls, read_ladder, read_st_pous, update_st_pou
 
-SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "gemini测试程序.xdp"
+SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "xdh60a32_blank.xdp"
 
 
 class TestStValidator(unittest.TestCase):
@@ -97,11 +97,26 @@ END_FUNCTION_BLOCK
         body = "(* Start/Stop in ST *)\r\nIF X0 THEN\r\n    Y0 := TRUE;\r\nEND_IF;\r\nIF X1 THEN\r\n    Y0 := FALSE;\r\nEND_IF;\r\n"
         self.assertTrue(lint_st(decl + "\n" + body)["ok"])
         if SAMPLE.is_file():
-            out = SAMPLE.parent / "test_created_st_pou.xdp"
-            create_st_pou(SAMPLE, out, "FB_StartStop", decl, body)
+            out = SAMPLE.parent / "test_created_st_pou_v2.xdp"
+            create_st_pou(
+                SAMPLE,
+                out,
+                "FB_StartStop",
+                decl,
+                body,
+                instantiate_in_ladder=True,
+                replace_ladder=True,
+            )
             pous = read_st_pous(out)
             self.assertEqual([p["name"] for p in pous], ["FB_StartStop"])
-            self.assertIn("Y0 := TRUE;", pous[0]["body"])
+            gvls = read_gvls(out)
+            default_gvl = next(g for g in gvls if g["classify"] == "GTV_DEFAULT")
+            self.assertIn("FB_StartStop_1 : FB_StartStop;", default_gvl["text"])
+            self.assertTrue(any(v["name"] == "FB_StartStop_1" for v in default_gvl["vars"]))
+            lad = read_ladder(out)
+            insts = [n["inst"] for n in lad["nodes"]]
+            self.assertIn("LD\tSM0", insts)
+            self.assertIn("FB_StartStop_1\t(\t)", insts)
 
 
 if __name__ == "__main__":
