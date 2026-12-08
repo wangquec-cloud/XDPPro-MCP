@@ -11,7 +11,7 @@ description: Inspect, validate, visualize, and non-destructively edit Xinje XDPP
    - **Ladder**: Author changes in Structured Ladder IR (`rungs` -> `comment`, `branches`, `series`, `outputs`). Validate via `xdp_validate_ir`, then write via `xdp_compile_and_write`.
      - Xinje `TMR` always takes **3 args**: `["T0", "K100", "K10"]` (timer, preset, time-base `K1`=1ms / `K10`=10ms / `K100`=100ms).
      - Xinje `X`/`Y` addresses are **octal (`0-7`)** (`X8`, `Y9` are illegal).
-   - **ST**: Validate via `xdp_lint_st`, then write via `xdp_update_st_pou` (clears `<ResultCode />` so XDPPro recompiles cleanly).
+   - **ST**: Validate via `xdp_lint_st`, then write via `xdp_update_st_pou` (for an existing ST POU) or `xdp_create_st_pou` (to create a brand-new ST POU in a blank project or during Ladder-to-ST conversion; clears `<ResultCode />` so XDPPro recompiles cleanly).
      - Use half-width comments `(* ... *)` (never full-width `＊）`).
      - Avoid `AT %`/`AT &` address mapping and `:=` initializers inside `VAR` declarations.
      - 32-bit `DINT`/`REAL` on `D`/`HD` occupies 2 consecutive words—check for high-word overlaps (`DINT#HD100` occupies `HD100` + `HD101`).

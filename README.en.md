@@ -48,7 +48,13 @@ The server binary is created at `<path>\XDPPro-MCP\.venv\Scripts\xdppro-mcp.exe`
 
 ## Universal AI Agent Setup
 
-### 1. Codex (CLI / Desktop App / IDE Extension)
+### 1. DeepSeek Harness
+In DeepSeek Harness, simply prompt:
+> Install `https://github.com/wangquec-cloud/XDPPro-MCP`, configure the MCP server, and install the `xdppro-plc` Skill.
+
+For manual setup, register `.venv\Scripts\xdppro-mcp.exe` as a standard `stdio` MCP server and place [`skill/SKILL.md`](skill/SKILL.md) under `.dsh/skills/xdppro-plc/SKILL.md`.
+
+### 2. Codex (CLI / Desktop App / IDE Extension)
 Append to `~/.codex/config.toml`:
 
 ```toml
@@ -57,7 +63,7 @@ command = 'E:\path\to\XDPPro-MCP\.venv\Scripts\xdppro-mcp.exe'
 args = []
 ```
 
-### 2. Claude Desktop / Cursor / Antigravity / Generic JSON MCP Clients
+### 3. Claude Desktop / Cursor / Antigravity / Generic JSON MCP Clients
 Add to your client's MCP config file (`claude_desktop_config.json`, `.cursor/mcp.json`, `mcp_config.json`, etc.):
 
 ```json
@@ -71,18 +77,19 @@ Add to your client's MCP config file (`claude_desktop_config.json`, `.cursor/mcp
 }
 ```
 
-### 3. Install the Companion Routing Skill (Recommended)
+### 4. Install the Companion Routing Skill (Recommended)
 Copy [`skill/SKILL.md`](skill/SKILL.md) into your AI Agent's skills directory:
 
 | AI Agent | Skill Path |
 | :--- | :--- |
+| **DeepSeek Harness** | `.dsh/skills/xdppro-plc/SKILL.md` |
 | **Codex** | `~/.codex/skills/xdppro-plc/SKILL.md` |
 | **Antigravity** | `~/.gemini/config/skills/xdppro-plc/SKILL.md` |
 | **Other `SKILL.md` Agents** | `.agents/skills/xdppro-plc/SKILL.md` or your agent's rules folder |
 
 ---
 
-## Exposed MCP Tools (8)
+## Exposed MCP Tools (9)
 
 | Tool | Purpose |
 | :--- | :--- |
@@ -94,10 +101,11 @@ Copy [`skill/SKILL.md`](skill/SKILL.md) into your AI Agent's skills directory:
 | `xdp_read_st_and_gvl` | Read unencrypted ST POUs and Global Variable Tables |
 | `xdp_lint_st` | Static-check Xinje ST code (comments, pairing, 32-bit overlap, octal I/O) |
 | `xdp_update_st_pou` | Lint + update an existing ST POU in a **new** `.xdp` (clears `ResultCode`) |
+| `xdp_create_st_pou` | Lint + create a **brand-new ST POU** in a **new** `.xdp` (supports LD -> ST conversion) |
 
 ---
 
-## Scope & Verification Boundaries (v0.1.0)
+## Scope & Verification Boundaries (v0.2.0)
 
 - **Supported**: Single-PLC (`plc1`) main Ladder, ST POU body updates, device comments, static validation, and SVG preview (verified on XDPPro `3.8.2` with `XD2` / `XL5H`).
 - **Not Yet Supported**: Encrypted/password-protected `.xdp` projects, multi-PLC (`plc2+`), or automated SFC/axis/PID hardware config editing.

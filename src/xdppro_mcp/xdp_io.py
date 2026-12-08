@@ -373,3 +373,101 @@ def update_st_pou(
 
     _verify_untouched_entries(src, dst, {"plc1/poulist.xmd"})
     return dst
+
+
+def create_st_pou(
+    src_path: str | Path,
+    dst_path: str | Path,
+    pou_name: str,
+    decl: str,
+    body: str,
+    pou_type: str = "FunctionBlock",
+    folder_name: str | None = None,
+) -> Path:
+    """Create a brand-new ST POU inside plc1/poulist.xmd and write to a NEW .xdp file."""
+    src, dst = Path(src_path).resolve(), Path(dst_path).resolve()
+    if src == dst:
+        raise ValueError("Refusing to overwrite source .xdp file; choose a new output path.")
+    name_clean = pou_name.strip()
+    if not name_clean:
+        raise ValueError("pou_name must be non-empty.")
+
+    modified = {"plc1/poulist.xmd"}
+    with _open_xdp(src) as zin:
+        if "plc1/poulist.xmd" not in zin.namelist():
+            raise XdpFormatError("Project does not contain plc1/poulist.xmd")
+        root = ET.fromstring(zin.read("plc1/poulist.xmd").decode("utf-8"))
+        st_list = root.find("STPOUList")
+        if st_list is None:
+            st_list = ET.SubElement(root, "STPOUList")
+
+        used_ids: set[int] = set()
+        for existing in list(st_list) + list(root.findall("./POUList/*")):
+            ex_name = _text(existing, "Name") or _text(existing, "POUName")
+            if ex_name == name_clean:
+                raise XdpFormatError(f"POU '{name_clean}' already exists; use update_st_pou instead.")
+            id_txt = _text(existing, "ID")
+            if id_txt.isdigit():
+                used_ids.add(int(id_txt))
+        next_id = (max(used_ids) + 1) if used_ids else 0
+
+        pou = ET.SubElement(st_list, "POUInfo")
+        ET.SubElement(pou, "Name").text = name_clean
+        ext = ET.SubElement(pou, "ExtendInfo")
+        ET.SubElement(ext, "Author")
+        ET.SubElement(ext, "Version").text = "1.0.0"
+        ET.SubElement(ext, "DateTime")
+        ET.SubElement(ext, "Comment")
+        ET.SubElement(pou, "ParamVars")
+        ET.SubElement(pou, "ID").text = str(next_id)
+        ET.SubElement(pou, "ResultCode")
+        ET.SubElement(pou, "STResultCode").text = decl
+        ET.SubElement(pou, "SourceCode").text = body
+        ET.SubElement(pou, "MarkerList")
+        ET.SubElement(pou, "Type").text = pou_type
+        ET.SubElement(pou, "Language").text = "ST"
+        ET.SubElement(pou, "IsInternalEnable").text = "false"
+        ET.SubElement(pou, "IsSecret").text = "false"
+        ET.SubElement(pou, "RelabeledFromST").text = "false"
+        enc = ET.SubElement(pou, "EncryptInfo")
+        ET.SubElement(enc, "IsEncrypt").text = "false"
+        ta = ET.SubElement(pou, "TypeAttributes")
+        ET.SubElement(ta, "CommentInfos")
+        ET.SubElement(pou, "Zoom").text = "0"
+        ET.SubElement(pou, "StatementModel").text = "true"
+
+        updated_pou_xml = (
+            '<?xml version="1.0" encoding="utf-8"?>\r\n'
+            + ET.tostring(root, encoding="unicode")
+        ).encode("utf-8")
+
+        updated_folder_xml: bytes | None = None
+        if folder_name and "plc1/gloalfolderlist.xmd" in zin.namelist():
+            froot = ET.fromstring(zin.read("plc1/gloalfolderlist.xmd").decode("utf-8"))
+            for fld in froot.findall("./GloalFolderList/IECFolderLibrarySerializable"):
+                if _text(fld, "Name") == folder_name:
+                    cp = fld.find("ChildPOUs")
+                    if cp is None:
+                        cp = ET.SubElement(fld, "ChildPOUs")
+                    existing_names = {el.text.strip() for el in cp.findall("string") if el.text}
+                    if name_clean not in existing_names:
+                        ET.SubElement(cp, "string").text = name_clean
+                        updated_folder_xml = (
+                            '<?xml version="1.0" encoding="utf-8"?>\r\n'
+                            + ET.tostring(froot, encoding="unicode")
+                        ).encode("utf-8")
+                        modified.add("plc1/gloalfolderlist.xmd")
+                    break
+
+        with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                if item.filename == "plc1/poulist.xmd":
+                    data = updated_pou_xml
+                elif item.filename == "plc1/gloalfolderlist.xmd" and updated_folder_xml is not None:
+                    data = updated_folder_xml
+                else:
+                    data = zin.read(item.filename)
+                zout.writestr(item, data)
+
+    _verify_untouched_entries(src, dst, modified)
+    return dst

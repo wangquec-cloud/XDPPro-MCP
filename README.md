@@ -50,7 +50,13 @@ python -m venv .venv
 
 由于本服务遵循标准 MCP `stdio` 协议，**不同 Agent 只需填写同一条命令路径**（请将下方路径替换为你本机实际路径）：
 
-### 1. Codex（CLI / Desktop App / IDE 扩展通用）
+### 1. DeepSeek Harness（一句话安装 & 接入）
+打开 DeepSeek Harness 对话框，直接发送：
+> 帮我下载安装 `https://github.com/wangquec-cloud/XDPPro-MCP`，按 README 配置好 MCP 服务和 `xdppro-plc` Skill。
+
+如需手动配置，将本服务作为标准 `stdio` MCP Server 注册（命令指向 `.venv\Scripts\xdppro-mcp.exe`），并将 [`skill/SKILL.md`](skill/SKILL.md) 放入 DeepSeek Harness 的 skills 目录（如 `.dsh/skills/xdppro-plc/SKILL.md`）。
+
+### 2. Codex（CLI / Desktop App / IDE 扩展通用）
 在 `~/.codex/config.toml` 末尾添加：
 
 ```toml
@@ -59,7 +65,7 @@ command = 'E:\path\to\XDPPro-MCP\.venv\Scripts\xdppro-mcp.exe'
 args = []
 ```
 
-### 2. Claude Desktop / Cursor / Antigravity / 通用 JSON 配置客户端
+### 3. Claude Desktop / Cursor / Antigravity / 通用 JSON 配置客户端
 在对应客户端的 MCP 配置文件（如 `claude_desktop_config.json`、`.cursor/mcp.json`、`mcp_config.json`）中添加：
 
 ```json
@@ -73,14 +79,15 @@ args = []
 }
 ```
 
-### 3. 安装配套路由 Skill（强烈推荐，多 Agent 通用）
+### 4. 安装配套路由 Skill（强烈推荐，多 Agent 通用）
 将仓库中的 [`skill/SKILL.md`](skill/SKILL.md) 复制到你的 Agent Skills 目录，让 AI 自动遵守「先读后改 → 先静态校验 → 另存新文件 → 四级验证诚实汇报」工作流：
 
 | AI Agent | Skill 放置路径 |
 | :--- | :--- |
+| **DeepSeek Harness** | `.dsh/skills/xdppro-plc/SKILL.md` |
 | **Codex** | `~/.codex/skills/xdppro-plc/SKILL.md` |
 | **Antigravity** | `~/.gemini/config/skills/xdppro-plc/SKILL.md` |
-| **其他支持 `SKILL.md` 的 Agent** | 复制 `skill/SKILL.md` 到对应项目的 `.agents/skills/xdppro-plc/` 或自定义规则目录 |
+| **其他支持 `SKILL.md` 的 Agent** | `.agents/skills/xdppro-plc/SKILL.md` 或自定义规则目录 |
 
 ---
 
@@ -93,9 +100,12 @@ args = []
 - **ST 程序审查与修改**：
   > 用 `xdppro-mcp` 读取 `D:\demo\project.xdp` 里的所有 ST 功能块和全局变量表，检查是否存在全角注释、八进制地址错误或 32 位 `HD` 寄存器重叠。
 
+- **梯形图一键转 ST（从零新建 ST 块）**：
+  > 把刚才的启保停程序改写成 ST 语言，用 `xdp_create_st_pou` 新建一个 `FB_StartStop` 功能块，静态检查通过后另存为 `D:\demo\启保停_ST.xdp`。
+
 ---
 
-## 暴露的 8 个 MCP 工具
+## 暴露的 9 个 MCP 工具
 
 | 工具名 | 说明 |
 | :--- | :--- |
@@ -106,11 +116,12 @@ args = []
 | `xdp_render_svg` | 将结构化梯形图 IR 渲染为带软元件注释的 SVG 预览图 |
 | `xdp_read_st_and_gvl` | 读取未加密的 ST POU 与全局变量表（GVL） |
 | `xdp_lint_st` | 对信捷 ST 代码执行静态检查（注释、块配对、32 位重叠、八进制 I/O） |
-| `xdp_update_st_pou` | 校验并更新指定 ST POU 到**新 `.xdp` 文件**（自动清空 `ResultCode` 触发 XDPPro 重编译） |
+| `xdp_update_st_pou` | 校验并更新已有 ST POU 到**新 `.xdp` 文件**（自动清空 `ResultCode` 触发 XDPPro 重编译） |
+| `xdp_create_st_pou` | 校验并在工程中**从零新建 ST POU** 写入**新 `.xdp` 文件**（支持梯形图转 ST） |
 
 ---
 
-## 适用范围与验证边界（v0.1.0）
+## 适用范围与验证边界（v0.2.0）
 
 - **当前范围**：单 PLC（`plc1`）主梯形图、ST POU 实现体修改、软元件注释读取/写入与静态校验；已在 XDPPro `3.8.2`（`XD2` / `XL5H`）上完成实机编译验证。
 - **暂不支持**：加密/带密码保护的 `.xdp` 工程、多 PLC（`plc2+`）、SFC / 轴控 / PID 硬件组态自动修改。

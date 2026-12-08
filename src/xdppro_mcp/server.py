@@ -10,6 +10,7 @@ from .ladder_ir import compile_ir_to_grid, render_ir_svg
 from .st_validator import lint_st
 from .validator import validate_ir
 from .xdp_io import (
+    create_st_pou,
     inspect_xdp,
     read_gvls,
     read_ladder,
@@ -100,6 +101,31 @@ def tool_update_st_pou(
     return {"written": True, "output_path": str(out), "validation": report}
 
 
+def tool_create_st_pou(
+    src_xdp_path: str,
+    dst_xdp_path: str,
+    pou_name: str,
+    decl: str,
+    body: str,
+    pou_type: str = "FunctionBlock",
+    folder_name: str | None = None,
+) -> dict[str, Any]:
+    """Lint ST code and create a brand-new ST POU in a NEW .xdp file (ideal for blank projects or LD->ST conversion)."""
+    report = lint_st(decl + "\n" + body)
+    if not report["ok"]:
+        return {"written": False, "validation": report}
+    out = create_st_pou(
+        src_xdp_path,
+        dst_xdp_path,
+        pou_name,
+        decl,
+        body,
+        pou_type=pou_type,
+        folder_name=folder_name,
+    )
+    return {"written": True, "output_path": str(out), "pou_name": pou_name, "validation": report}
+
+
 def build_mcp():
     """Create and configure the MCP server instance (compatible with mcp 1.x and 2.x)."""
     try:
@@ -116,6 +142,7 @@ def build_mcp():
     mcp.tool(name="xdp_read_st_and_gvl")(tool_read_st_and_gvl)
     mcp.tool(name="xdp_lint_st")(tool_lint_st)
     mcp.tool(name="xdp_update_st_pou")(tool_update_st_pou)
+    mcp.tool(name="xdp_create_st_pou")(tool_create_st_pou)
     return mcp
 
 

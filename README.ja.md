@@ -45,7 +45,13 @@ python -m venv .venv
 
 ## 各 AI Agent での共通設定
 
-### 1. Codex（CLI / Desktop App / IDE 拡張）
+### 1. DeepSeek Harness
+DeepSeek Harness でそのまま次のように指示できます：
+> `https://github.com/wangquec-cloud/XDPPro-MCP` をインストールして、MCP サーバーと `xdppro-plc` Skill を設定してください。
+
+手動設定する場合は `.venv\Scripts\xdppro-mcp.exe` を標準 `stdio` MCP サーバーとして登録し、[`skill/SKILL.md`](skill/SKILL.md) を `.dsh/skills/xdppro-plc/SKILL.md` に配置してください。
+
+### 2. Codex（CLI / Desktop App / IDE 拡張）
 `~/.codex/config.toml` の末尾に追記：
 
 ```toml
@@ -54,7 +60,7 @@ command = 'E:\path\to\XDPPro-MCP\.venv\Scripts\xdppro-mcp.exe'
 args = []
 ```
 
-### 2. Claude Desktop / Cursor / Antigravity / 一般的な JSON MCP クライアント
+### 3. Claude Desktop / Cursor / Antigravity / 一般的な JSON MCP クライアント
 各クライアントの MCP 設定ファイル（`claude_desktop_config.json`、`.cursor/mcp.json`、`mcp_config.json` 等）に追記：
 
 ```json
@@ -68,18 +74,19 @@ args = []
 }
 ```
 
-### 3. 付属ルーティング Skill の導入（推奨）
+### 4. 付属ルーティング Skill の導入（推奨）
 [`skill/SKILL.md`](skill/SKILL.md) を各 AI Agent の Skills ディレクトリに配置してください：
 
 | AI Agent | 配置先パス |
 | :--- | :--- |
+| **DeepSeek Harness** | `.dsh/skills/xdppro-plc/SKILL.md` |
 | **Codex** | `~/.codex/skills/xdppro-plc/SKILL.md` |
 | **Antigravity** | `~/.gemini/config/skills/xdppro-plc/SKILL.md` |
 | **その他の `SKILL.md` 対応 Agent** | `.agents/skills/xdppro-plc/SKILL.md` など |
 
 ---
 
-## 提供ツール一覧（8 ツール）
+## 提供ツール一覧（9 ツール）
 
 | ツール名 | 用途 |
 | :--- | :--- |
@@ -91,12 +98,13 @@ args = []
 | `xdp_read_st_and_gvl` | 非暗号化 ST POU とグローバル変数表（GVL）を読み取り |
 | `xdp_lint_st` | Xinje ST コードの静的検証（コメント、ブロック整合、32 ビット重複、8 進 I/O） |
 | `xdp_update_st_pou` | ST 検証後に既存 ST POU を**新規 `.xdp`** へ反映（`ResultCode` を自動クリア） |
+| `xdp_create_st_pou` | ST 検証後に**新規 ST POU を作成**して**新規 `.xdp`** へ出力（ラダー→ST 変換対応） |
 
 ---
 
 ## 対応範囲・法的事項・安全上の注意
 
-- **対応範囲（v0.1.0）**：単一 PLC（`plc1`）のメインラダー、ST POU 本文編集、デバイスコメント、静的検証、SVG プレビュー（XDPPro `3.8.2` の `XD2` / `XL5H` で検証済み）。暗号化・パスワード保護された `.xdp` には非対応です。
+- **対応範囲（v0.2.0）**：単一 PLC（`plc1`）のメインラダー、ST POU 本文編集、デバイスコメント、静的検証、SVG プレビュー（XDPPro `3.8.2` の `XD2` / `XL5H` で検証済み）。暗号化・パスワード保護された `.xdp` には非対応です。
 - **非公式・クリーンルーム実装**：本プロジェクトは無錫信捷電気（Wuxi Xinje Electric）とは無関係の独立したオープンソースプロジェクトです。公式バイナリの逆コンパイル・改変・暗号解除は一切行わず、ユーザーが作成した非暗号化 `.xdp`（ZIP/XML）データのみを扱います。
 - **産業安全に関する免責**：AI が生成・変更した PLC プログラムは必ず公式 XDPPro でコンパイル確認し、インターロックおよび非常停止回路を十分に検証した上で実機へ書き込んでください。
 

@@ -6,7 +6,9 @@ import unittest
 import zipfile
 
 from xdppro_mcp.st_validator import lint_st
-from xdppro_mcp.xdp_io import read_st_pous, update_st_pou
+from xdppro_mcp.xdp_io import create_st_pou, read_st_pous, update_st_pou
+
+SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "gemini测试程序.xdp"
 
 
 class TestStValidator(unittest.TestCase):
@@ -89,6 +91,17 @@ END_FUNCTION_BLOCK
             with zipfile.ZipFile(dst, "r") as zf:
                 self.assertNotIn("OLD_CACHE", zf.read("plc1/poulist.xmd").decode("utf-8"))
                 self.assertEqual(zf.read("plc1/untouched.xmd"), b"<KeepMe>123</KeepMe>")
+
+    def test_create_st_pou_from_blank_project(self) -> None:
+        decl = "FUNCTION_BLOCK FB_StartStop\r\nVAR\r\nEND_VAR\r\nEND_FUNCTION_BLOCK"
+        body = "(* Start/Stop in ST *)\r\nIF X0 THEN\r\n    Y0 := TRUE;\r\nEND_IF;\r\nIF X1 THEN\r\n    Y0 := FALSE;\r\nEND_IF;\r\n"
+        self.assertTrue(lint_st(decl + "\n" + body)["ok"])
+        if SAMPLE.is_file():
+            out = SAMPLE.parent / "test_created_st_pou.xdp"
+            create_st_pou(SAMPLE, out, "FB_StartStop", decl, body)
+            pous = read_st_pous(out)
+            self.assertEqual([p["name"] for p in pous], ["FB_StartStop"])
+            self.assertIn("Y0 := TRUE;", pous[0]["body"])
 
 
 if __name__ == "__main__":
