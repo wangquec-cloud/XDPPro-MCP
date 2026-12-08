@@ -1,5 +1,9 @@
 # XDPPro-MCP
 
+<p align="left">
+  <strong>简体中文</strong> | <a href="README.en.md">English</a> | <a href="README.ja.md">日本語</a>
+</p>
+
 开源、非官方的 **信捷（Xinje）XDPPro `.xdp` PLC 工程 MCP Server & AI Skill**。  
 支持对未加密的 XDPPro `.xdp`（ZIP + XML）工程进行**离线读取、梯形图 / ST 静态校验、SVG 梯形图预览、以及非破坏性编辑**，**适用于所有支持标准 MCP（Model Context Protocol）协议的 AI Agent 客户端**。
 
